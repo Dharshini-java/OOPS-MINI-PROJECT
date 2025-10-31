@@ -1,0 +1,132 @@
+LibraryServer.java 
+import java.rmi.RemoteException; import java.rmi.registry.LocateRegistry; import java.rmi.registry.Registry; import java.rmi.server.UnicastRemoteObject; 
+ 
+public class LibraryServer extends UnicastRemoteObject { 
+ 
+    protected LibraryServer() throws RemoteException {         super(); 
+    } 
+ 
+    public static void main(String[] args) {         try { 
+            LibraryServer server = new LibraryServer();             Registry registry = LocateRegistry.createRegistry(1099);             registry.rebind("LibraryServer", server);             System.out.println("Library Server is running..."); 
+        } catch (Exception e) {             e.printStackTrace(); 
+        } 
+    } 
+} 
+ 
+ 
+ 
+LibraryClient.java 
+ 
+import java.rmi.registry.LocateRegistry; import java.rmi.registry.Registry; 
+ 
+public class LibraryClient {     public static void main(String[] args) {         try { 
+            Registry registry = LocateRegistry.getRegistry("localhost", 1099); 
+             
+            // Just verify the connection to the RMI registry 
+            String[] services = registry.list(); 
+            System.out.println("Connected to RMI Registry. Available services:"); 
+             
+            for (String name : services) { 
+                System.out.println(" - " + name); 
+            } 
+        } catch (Exception e) {             e.printStackTrace(); 
+        } 
+    } 
+} 
+ 
+ 
+ 
+DBConnection.java 
+ 
+import java.sql.Connection; import java.sql.DriverManager; import java.sql.SQLException; public class DBConnection { 
+ 
+    private static final String URL = 
+"jdbc:mysql://localhost:3306/librarydb?useSSL=false&allowPublicKeyRetrieva l=true";     private static final String USER = "root";           
+    private static final String PASSWORD = "dharshini@123";       
+ 
+    public static Connection getConnection() {         Connection conn = null;         try { 
+            conn = DriverManager.getConnection(URL, USER, PASSWORD); 
+            System.out.println(" Database connected successfully!"); 
+        } catch (SQLException e) { 
+            System.out.println(" Database connection failed!");             e.printStackTrace(); 
+        } 
+        return conn; 
+    } 
+} 
+Book.java   
+ 
+ 
+public class Book {     private int id;     private String title;     private String author;     private boolean available; 
+ 
+    public Book(int id, String title, String author, boolean available) {         this.id = id;         this.title = title;         this.author = author;         this.available = available; 
+    } 
+ 
+    public int getId() { return id; } 
+    public String getTitle() { return title; }     public String getAuthor() { return author; }     public boolean isAvailable() { return available; } 
+} 
+LibraryUI.java 
+ 
+ 
+import javafx.application.Application; import javafx.collections.FXCollections; import javafx.collections.ObservableList; import javafx.scene.Scene; import javafx.scene.control.TableColumn; import javafx.scene.control.TableView; import javafx.scene.control.cell.PropertyValueFactory; import javafx.scene.layout.VBox; import javafx.stage.Stage; import database.DBConnection; 
+ 
+import java.sql.Connection; import java.sql.ResultSet; import java.sql.Statement; 
+ 
+public class LibraryUI extends Application { 
+ 
+    private TableView<Book> table = new TableView<>();     private ObservableList<Book> data = 
+FXCollections.observableArrayList(); 
+ 
+    @Override 
+    public void start(Stage stage) {         stage.setTitle("Library Management - Book List"); 
+ 
+        // Create table columns 
+        TableColumn<Book, Integer> idCol = new 
+TableColumn<>("ID"); 
+        idCol.setCellValueFactory(new PropertyValueFactory<>("id")); 
+ 
+        TableColumn<Book, String> titleCol = new TableColumn<>("Title"); 
+        titleCol.setCellValueFactory(new 
+PropertyValueFactory<>("title")); 
+ 
+        TableColumn<Book, String> authorCol = new TableColumn<>("Author"); 
+        authorCol.setCellValueFactory(new 
+PropertyValueFactory<>("author")); 
+ 
+        TableColumn<Book, Boolean> availCol = new TableColumn<>("Available");         availCol.setCellValueFactory(new 
+PropertyValueFactory<>("available")); 
+ 
+        // Add columns to the table         table.getColumns().addAll(idCol, titleCol, authorCol, availCol); 
+ 
+        // Load data from DB         loadDataFromDatabase(); 
+ 
+        VBox root = new VBox(table); 
+        Scene scene = new Scene(root, 600, 400);         stage.setScene(scene);         stage.show(); 
+    } 
+ 
+    private void loadDataFromDatabase() {         try (Connection conn = DBConnection.getConnection()) {             if (conn == null) { 
+                System.out.println(" Connection is null, cannot load data!");                 return; 
+            } 
+ 
+            String query = "SELECT * FROM books"; 
+            Statement stmt = conn.createStatement(); 
+            ResultSet rs = stmt.executeQuery(query); 
+ 
+            while (rs.next()) {                 data.add(new Book(                         rs.getInt("id"),                         rs.getString("title"),                         rs.getString("author"),                         rs.getBoolean("available") 
+                )); 
+            } 
+ 
+            if (data.isEmpty()) { 
+                System.out.println(" No data found in the books table."); 
+            } else { 
+                System.out.println(" Loaded " + data.size() + " records from the database."); 
+            } 
+ 
+            table.setItems(data);         } catch (Exception e) {             e.printStackTrace(); 
+        } 
+    } 
+ 
+    public static void main(String[] args) {         launch(args); 
+    } 
+} 
+ 
+ 
